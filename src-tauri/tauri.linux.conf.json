@@ -1,0 +1,17 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Differ",
+        "width": 1600,
+        "height": 1000,
+        "minWidth": 800,
+        "minHeight": 500
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["appimage"]
+  }
+}

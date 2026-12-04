@@ -1,0 +1,7 @@
+{
+  "name": "differ",
+  "version": "0.1.0",
+  "description": "Differ review comments in Claude Code: /differ opens the viewer, a band shows comments waiting for Claude, and open threads are added to each prompt.",
+  "types": "./types/index.d.ts",
+  "license": "PolyForm-Noncommercial-1.0.0"
+}

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+.DS_Store
+.claude/
+.vscode/
+.idea/
+*.db
+*.db-wal
+*.db-shm
+.env*
