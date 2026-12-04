@@ -70,7 +70,7 @@ commit, or only uncommitted work. Renames are detected.
 
 ### 🧭 Navigate like an IDE
 **Go to definition, implementation and usages** with F12 or Ctrl/⌘-click. Differ uses a real language server when
-one is installed (`typescript-language-server`, `csharp-ls`, or your own). Without one it falls back to tree-sitter
+one is installed (`typescript-language-server`, `csharp-ls`, or [your own](#-language-servers-lsp)). Without one it falls back to tree-sitter
 symbols and text search, so navigation always works. It also has go to file, go to symbol in a file or the whole
 repo, and back/forward history.
 
@@ -262,21 +262,34 @@ Claude gets five tools: `differ_open`, `differ_annotations`, `differ_reply`, `di
 The optional mod in [`claude-mod/`](claude-mod) adds `/differ` and the "comments waiting for Claude" band. Copy it
 into a Claude Code session's dev-mods folder, or start Claude Code with `--plugin-dir claude-mod`.
 
-## 🧠 Language servers
+## 🧠 Language servers (LSP)
 
-Differ finds language servers on your `PATH` and in the usual npm, dotnet and scoop locations:
+Go to definition, usages and implementation use a [language server](https://microsoft.github.io/language-server-protocol/)
+when one is installed. Without one, Differ falls back to tree-sitter symbols and text search. Two servers are built in;
+install one and Differ finds it on your `PATH` or in the usual npm, dotnet, scoop and nvm folders:
 
-```sh
-npm install -g typescript-language-server typescript   # TypeScript / JavaScript
-dotnet tool install -g csharp-ls                        # C#
-```
+| Language | Install |
+|---|---|
+| TypeScript / JavaScript | `npm i -g typescript-language-server typescript` |
+| C# | `dotnet tool install -g csharp-ls` |
 
-To add your own, or override the defaults, edit `~/.config/differ/languages.json`:
+**Bring your own:** any server that speaks LSP over stdio can be added in `~/.config/differ/languages.json`
+(`%USERPROFILE%\.config\differ\languages.json` on Windows). For example, Rust:
 
 ```json
-{ "servers": [{ "id": "typescript", "extensions": ["ts"], "command": ["typescript-language-server", "--stdio"],
-  "rootMarkers": ["tsconfig.json"], "languageIds": { "ts": "typescript" } }] }
+{ "servers": [
+  { "id": "rust", "extensions": ["rs"], "command": ["rust-analyzer"],
+    "rootMarkers": ["Cargo.toml"], "languageIds": { "rs": "rust" } }
+] }
 ```
+
+- `command`: the program and its arguments (add `--stdio` if the server needs it).
+- `rootMarkers`: files that mark a project root. Differ uses the nearest folder above the file, so monorepos get one
+  server per package.
+- `languageIds`: the LSP language id for each extension.
+- Reusing a built-in `id` (`typescript`, `csharp`) replaces that server.
+
+Restart Differ after editing the file.
 
 ## 🛠 Development
 
