@@ -193,6 +193,7 @@ body.mac #top { padding-left: 84px; } /* traffic lights */
 .tree-row.header { color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding-left: 8px; margin-top: 4px; }
 .tree-row.note { color: var(--add); padding-left: 12px; cursor: default; }
 .tree-row.note:hover { background: transparent; }
+.tree-row.note.dim { color: var(--dim); }
 
 /* ---------- search ---------- */
 
@@ -433,3 +434,71 @@ body.mac #top { padding-left: 84px; } /* traffic lights */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #373e47aa; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- welcome (no repository) ---------- */
+.welcome {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  font-family: var(--ui);
+  overflow-y: auto;
+}
+.welcome-title { font-size: 28px; font-weight: 600; color: var(--fg-hi); }
+.welcome-sub { color: var(--dim); margin-bottom: 8px; }
+.welcome-error { color: var(--del); max-width: 560px; text-align: center; word-break: break-all; }
+.welcome-open {
+  font: inherit;
+  font-size: 14px;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.welcome-open:hover { filter: brightness(1.1); }
+.welcome-open kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.75;
+  margin-left: 8px;
+}
+.welcome-head {
+  margin-top: 18px;
+  width: min(560px, 100%);
+  color: var(--dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.welcome-recents { width: min(560px, 100%); display: flex; flex-direction: column; gap: 2px; }
+.welcome-recent {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.welcome-recent:hover, .welcome-recent:focus-visible { background: var(--bg3); outline: none; }
+.welcome-name { color: var(--fg-hi); font-weight: 600; }
+.welcome-path {
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-when { color: var(--dim); font-size: 12px; }

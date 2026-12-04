@@ -15,6 +15,8 @@ export interface TreeData {
   current: string | null;
   mode: TreeMode;
   filter: string;
+  /** Shown instead of "No changes" when there is nothing to list (e.g. no repository open). */
+  empty?: string;
 }
 
 export interface TreeHooks {
@@ -165,7 +167,10 @@ export class FileTree {
       const unread = filt(d.files.filter((f) => !d.isRead(f.path)).map((f) => f.path));
       const read = filt(d.files.filter((f) => d.isRead(f.path)).map((f) => f.path));
       this.emit(out, buildTree(unread, changed), 0, changed, entries, allOpen);
-      if (!unread.length) out.push({ kind: "note", key: "note:allread", text: d.files.length ? "All files read ✓" : "No changes" });
+      if (!unread.length) {
+        const text = d.files.length ? "All files read ✓" : (d.empty ?? "No changes");
+        out.push({ kind: "note", key: d.empty && !d.files.length ? "note:empty" : "note:allread", text });
+      }
       if (read.length) {
         out.push({ kind: "header", key: "h:read", text: `READ (${read.length})`, open: this.readOpen || allOpen });
         if (this.readOpen || allOpen) this.emit(out, buildTree(read, changed), 0, changed, entries, allOpen);
@@ -246,6 +251,7 @@ export class FileTree {
         row.innerHTML = `<span class="twisty">${r.open ? "▾" : "▸"}</span><span class="name">${r.text}</span>`;
       } else {
         row.classList.add("note");
+        if (r.key === "note:empty") row.classList.add("dim");
         row.textContent = r.text;
       }
       this.layer.append(row);

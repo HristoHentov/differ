@@ -36,6 +36,20 @@ New-Item -ItemType Directory -Force -Path $bin | Out-Null
 Copy-Item $src (Join-Path $bin "differ.exe") -Force
 Write-Host "Installed: $bin\differ.exe"
 
+# Start menu shortcut. It starts in the home folder (not a repo), so Differ opens on its
+# "Open repository" screen. Minimized, so the console Windows creates for a console program
+# never shows before Differ hides it.
+$lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Differ.lnk"
+$shell = New-Object -ComObject WScript.Shell
+$sc = $shell.CreateShortcut($lnk)
+$sc.TargetPath = Join-Path $bin "differ.exe"
+$sc.WorkingDirectory = $env:USERPROFILE
+$sc.IconLocation = "$(Join-Path $bin 'differ.exe'),0"
+$sc.Description = "Differ: review local changes"
+$sc.WindowStyle = 7
+$sc.Save()
+Write-Host "Start menu shortcut: $lnk"
+
 $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 if (-not ($userPath -split ";" | Where-Object { $_ -eq $bin })) {
   Write-Host "Tip: add $bin to your PATH to run 'differ' from any terminal."

@@ -169,7 +169,7 @@ Prerequisites:
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-This installs `%USERPROFILE%\.local\bin\differ.exe`. Add that folder to your `PATH` to run `differ` anywhere.
+This installs `%USERPROFILE%.localbindiffer.exe` and a **Differ** Start menu shortcut. Add that folder to your `PATH` to run `differ` anywhere. Launched outside a repository, Differ opens on an *Open repository* screen that lists your recent repos.
 
 </details>
 

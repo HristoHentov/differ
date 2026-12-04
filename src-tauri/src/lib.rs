@@ -5,6 +5,7 @@ pub mod db;
 pub mod git;
 pub mod lsp;
 pub mod mcp;
+pub mod recent;
 pub mod search;
 pub mod serve;
 pub mod symbols;
@@ -114,6 +115,8 @@ pub fn dispatch(cmd: &str, a: Value) -> Result<Value> {
             )?)?
         }
         "lsp_extensions" => serde_json::to_value(lsp::extensions())?,
+        "recent_repos" => serde_json::to_value(recent::list())?,
+        "remember_repo" => serde_json::to_value(recent::remember(s(&a, "repo")?)?)?,
         "lsp_warm" => {
             lsp::warm(s(&a, "repo")?, s(&a, "path")?);
             Value::Null
@@ -276,6 +279,14 @@ async fn lsp_nav(
     .await
 }
 #[tauri::command]
+async fn recent_repos() -> Result<Value, String> {
+    call("recent_repos", json!({})).await
+}
+#[tauri::command]
+async fn remember_repo(repo: Value) -> Result<Value, String> {
+    call("remember_repo", json!({ "repo": repo })).await
+}
+#[tauri::command]
 async fn lsp_extensions() -> Result<Value, String> {
     call("lsp_extensions", json!({})).await
 }
@@ -396,6 +407,7 @@ pub fn run_gui(t: Target) {
                 let _ = w.set_focus();
             }
         }))
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             launch_target,
             review,
@@ -408,6 +420,8 @@ pub fn run_gui(t: Target) {
             definitions_by_name,
             lsp_nav,
             lsp_extensions,
+            recent_repos,
+            remember_repo,
             lsp_warm,
             threads,
             create_thread,

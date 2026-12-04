@@ -129,6 +129,8 @@ export const api = {
     invoke<Loc[]>("lsp_nav", { repo, path, line, col, kind }),
   lspWarm: (repo: string, path: string) => invoke<null>("lsp_warm", { repo, path }),
   lspExtensions: () => invoke<string[]>("lsp_extensions"),
+  recentRepos: () => invoke<Recent[]>("recent_repos"),
+  rememberRepo: (repo: string) => invoke<Recent[]>("remember_repo", { repo }),
   threads: (repo: string) => invoke<Thread[]>("threads", { repo, filter: "all" }),
   createThread: (repo: string, file: string, side: string, line: number, anchor: string, body: string) =>
     invoke<Thread>("create_thread", { repo, file, side, line, anchor, body }),
@@ -141,6 +143,20 @@ export const api = {
   readMarks: (repo: string) => invoke<Record<string, string>>("read_marks", { repo }),
   setRead: (repo: string, path: string, hash: string | null) => invoke<null>("set_read", { repo, path, hash }),
 };
+
+export interface Recent {
+  path: string;
+  name: string;
+  openedAt: number;
+}
+
+/** Native folder picker in the app; a plain prompt in a browser (`differ serve`). */
+export async function pickFolder(): Promise<string | null> {
+  if (!inTauri) return window.prompt("Repository path")?.trim() || null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: true, multiple: false, title: "Open repository" });
+  return typeof picked === "string" ? picked : null;
+}
 
 export async function onOpenTarget(cb: (t: Target) => void): Promise<void> {
   if (!inTauri) return;

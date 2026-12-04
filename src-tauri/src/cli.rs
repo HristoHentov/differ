@@ -16,8 +16,26 @@ differ annotate FILE:LINE TEXT... [--old]
 differ resolve ID
 differ mcp | serve [PATH] [--port 1421] [--dist DIR] | gui --repo P [--base] [--head]";
 
+const KNOWN: [&str; 12] = [
+    "open",
+    "files",
+    "annotations",
+    "reply",
+    "annotate",
+    "resolve",
+    "mcp",
+    "serve",
+    "gui",
+    "__symbols",
+    "__nav",
+    "help",
+];
+
 pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if launches_gui_only(&args) {
+        console::release_if_owned();
+    }
     match run(args) {
         Ok(()) => 0,
         Err(e) => {
@@ -25,6 +43,50 @@ pub fn main() -> i32 {
             1
         }
     }
+}
+
+/// `differ`, `differ open ...` and `differ gui ...` only start (or retarget) the window.
+fn launches_gui_only(args: &[String]) -> bool {
+    match args.first().map(|s| s.as_str()) {
+        None | Some("open") | Some("gui") => true,
+        // `differ PATH` is `differ open PATH`.
+        Some(a) => !a.starts_with('-') && !KNOWN.contains(&a),
+    }
+}
+
+/// Windows: a console-subsystem program started from Explorer or the Start menu gets a console of its
+/// own, which flashes up as an empty window. When that console is ours alone (no shell shares it), hide
+/// and release it. In a terminal the shell shares the console, so output is unaffected.
+mod console {
+    #[cfg(windows)]
+    pub fn release_if_owned() {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
+            fn GetConsoleWindow() -> isize;
+            fn FreeConsole() -> i32;
+        }
+        #[link(name = "user32")]
+        extern "system" {
+            fn ShowWindow(hwnd: isize, cmd: i32) -> i32;
+        }
+        const SW_HIDE: i32 = 0;
+        unsafe {
+            let mut pids = [0u32; 4];
+            // 0 = no console (started detached, e.g. by the MCP client); 1 = only us.
+            if GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) != 1 {
+                return;
+            }
+            let hwnd = GetConsoleWindow();
+            if hwnd != 0 {
+                ShowWindow(hwnd, SW_HIDE);
+            }
+            FreeConsole();
+        }
+    }
+
+    #[cfg(not(windows))]
+    pub fn release_if_owned() {}
 }
 
 #[derive(Default, Debug)]
@@ -125,7 +187,11 @@ fn cwd() -> PathBuf {
 }
 
 fn gui_args(t: &Target) -> Vec<String> {
-    let mut v = vec!["gui".to_string(), "--repo".to_string(), t.repo.clone()];
+    let mut v = vec!["gui".to_string()];
+    if !t.repo.is_empty() {
+        v.push("--repo".into());
+        v.push(t.repo.clone());
+    }
     if let Some(b) = &t.base {
         v.push("--base".into());
         v.push(b.clone());
@@ -184,6 +250,9 @@ pub fn open_window(t: &Target) -> Result<String> {
 }
 
 fn describe(t: &Target) -> String {
+    if t.repo.is_empty() {
+        return "Opened Differ (no repository: pick one in the window)".into();
+    }
     format!(
         "Opened Differ on {} ({} .. {})",
         t.repo,
@@ -252,21 +321,7 @@ pub fn line_text(repo: &str, file: &str, line: i64, old: bool) -> String {
 
 fn run(args: Vec<String>) -> Result<()> {
     let sub = args.first().map(|s| s.as_str()).unwrap_or("open");
-    let known = [
-        "open",
-        "files",
-        "annotations",
-        "reply",
-        "annotate",
-        "resolve",
-        "mcp",
-        "serve",
-        "gui",
-        "__symbols",
-        "__nav",
-        "help",
-    ];
-    let (sub, rest) = if known.contains(&sub) && !args.is_empty() {
+    let (sub, rest) = if KNOWN.contains(&sub) && !args.is_empty() {
         (sub, &args[1..])
     } else {
         ("open", &args[..])
@@ -276,7 +331,19 @@ fn run(args: Vec<String>) -> Result<()> {
         "help" => println!("{USAGE}"),
         "open" => {
             let f = parse(rest)?;
-            let t = target_from(&f, f.positional.first().map(|s| s.as_str()), &cwd())?;
+            let bare = f.positional.is_empty()
+                && f.base.is_none()
+                && f.head.is_none()
+                && f.commit.is_none()
+                && !f.uncommitted
+                && f.repo.is_none();
+            let t = match target_from(&f, f.positional.first().map(|s| s.as_str()), &cwd()) {
+                Ok(t) => t,
+                // Bare `differ` outside a repository (e.g. from the Start menu): open the window
+                // on its "Open repository…" screen instead of failing.
+                Err(_) if bare => Target::default(),
+                Err(e) => return Err(e),
+            };
             println!("{}", open_window(&t)?);
         }
         "gui" => {

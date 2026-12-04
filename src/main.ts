@@ -4,6 +4,7 @@ import {
   api,
   isMac,
   onOpenTarget,
+  pickFolder,
   setWindowTitle,
   type Contents,
   type Loc,
@@ -334,6 +335,7 @@ function updateTree() {
     current: state.current,
     mode: state.settings.treeMode,
     filter: state.filter,
+    empty: state.target.repo ? undefined : "No repository open",
   });
 }
 
@@ -1142,6 +1144,7 @@ async function loadReview() {
   const r = state.review;
   state.target.repo = r.repoRoot;
   void setWindowTitle(`${r.repoName} — Differ`);
+  void api.rememberRepo(r.repoRoot).catch(() => {});
   try {
     state.marks = await api.readMarks(r.repoRoot);
   } catch {
@@ -1214,7 +1217,79 @@ onOpenTarget((t) => {
   palette,
   tree,
   state,
+  openRepo: (path: string) => openRepo(path),
+  showWelcome: (error?: string) => showWelcome(error),
 };
+
+// ---------- welcome / open repository ----------
+
+/** Retarget the window to a repository (any folder inside one). */
+async function openRepo(path: string) {
+  state.target = { repo: path, base: null, head: null };
+  state.current = null;
+  contentCache.clear();
+  await loadReview();
+  if (!state.review) await showWelcome(`Not a git repository: ${path}`);
+}
+
+async function chooseRepo() {
+  const path = await pickFolder().catch((e) => {
+    status(String(e));
+    return null;
+  });
+  if (path) await openRepo(path);
+}
+
+async function showWelcome(error = "") {
+  state.target = { repo: "", base: null, head: null };
+  state.review = null;
+  state.current = null;
+  state.threads = [];
+  state.repoFiles = null;
+  void setWindowTitle("Differ");
+  renderTop();
+  updateTree();
+  renderCrumb();
+  const recents = await api.recentRepos().catch(() => []);
+  const ago = (ms: number) => {
+    const m = Math.round((Date.now() - ms) / 60_000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m}m ago`;
+    if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
+    return `${Math.round(m / 1440)}d ago`;
+  };
+  viewerHost.innerHTML = `<div class="welcome">
+    <div class="welcome-title">Differ</div>
+    <div class="welcome-sub">Review what changed in a git repository.</div>
+    ${error ? `<div class="welcome-error">${esc(error)}</div>` : ""}
+    <button class="welcome-open" id="welcome-open">Open repository… <kbd>${isMac ? "⌘" : "Ctrl+"}O</kbd></button>
+    ${
+      recents.length
+        ? `<div class="welcome-head">Recent</div><div class="welcome-recents">${recents
+            .map(
+              (r, i) => `<button class="welcome-recent" data-i="${i}">
+                <span class="welcome-name">${esc(r.name)}</span>
+                <span class="welcome-path">${esc(r.path)}</span>
+                <span class="welcome-when">${ago(r.openedAt)}</span></button>`,
+            )
+            .join("")}</div>`
+        : ""
+    }
+  </div>`;
+  viewerHost.querySelector("#welcome-open")?.addEventListener("click", () => void chooseRepo());
+  viewerHost.querySelectorAll<HTMLButtonElement>(".welcome-recent").forEach((b) =>
+    b.addEventListener("click", () => void openRepo(recents[Number(b.dataset.i)].path)),
+  );
+}
+
+// Ctrl/⌘+O switches repository from anywhere, except inside a vim-mode editor where Ctrl+O is "back".
+window.addEventListener("keydown", (e) => {
+  const inVimEditor = state.settings.vim && !isMac && !!(e.target as HTMLElement | null)?.closest?.(".cm-editor");
+  if ((isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "o" && !inVimEditor) {
+    e.preventDefault();
+    void chooseRepo();
+  }
+});
 
 async function init() {
   applyLayout();
@@ -1227,12 +1302,11 @@ async function init() {
     state.error = String(e);
   }
   if (!state.target.repo) {
-    state.error = state.error || "Open a repository with `differ open [PATH]`";
-    renderTop();
-    viewerHost.innerHTML = `<div class="viewer-empty">${esc(state.error)}</div>`;
+    await showWelcome();
     return;
   }
   await loadReview();
+  if (!state.review) await showWelcome(state.error);
 }
 
 void init();

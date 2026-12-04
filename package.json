@@ -23,7 +23,8 @@
     "@codemirror/view": "6.38.1",
     "@lezer/highlight": "1.2.1",
     "@replit/codemirror-vim": "6.3.0",
-    "@tauri-apps/api": "2.7.0"
+    "@tauri-apps/api": "2.7.0",
+    "@tauri-apps/plugin-dialog": "2.9.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.7.1",
