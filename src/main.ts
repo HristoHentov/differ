@@ -395,7 +395,10 @@ function openFileOf(path: string): OpenFile {
   return { path, status: "U", binary: false, hash: "" };
 }
 
-const LSP_EXT = /\.(cs|ts|tsx|js|jsx|mjs|cjs|mts|cts)$/i;
+// Extensions with a language server: built-ins until the backend answers with languages.json applied.
+let lspExt = new Set(["cs", "ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts"]);
+void api.lspExtensions().then((v) => (lspExt = new Set(v))).catch(() => {});
+const hasLsp = (path: string) => lspExt.has(path.slice(path.lastIndexOf(".") + 1).toLowerCase());
 
 interface OpenOpts {
   line0?: number;
@@ -427,7 +430,7 @@ async function openFile(path: string, opts: OpenOpts = {}) {
     updateTree();
     tree.reveal(path);
     prefetch(path);
-    if (LSP_EXT.test(path) && !state.target.head) void api.lspWarm(repo(), path).catch(() => {});
+    if (hasLsp(path) && !state.target.head) void api.lspWarm(repo(), path).catch(() => {});
   } else renderCrumb();
   info();
 }
@@ -598,7 +601,7 @@ async function nav(kind: NavKind) {
   let locs: Loc[] = [];
   let source = "";
   let lspError = "";
-  if (sideOf === "new" && !state.target.head && LSP_EXT.test(state.current)) {
+  if (sideOf === "new" && !state.target.head && hasLsp(state.current)) {
     const timer = setTimeout(() => {
       stMsg.textContent = `Asking language server for ${kind}… (first request loads the project)`;
       clearTimeout(msgTimer);

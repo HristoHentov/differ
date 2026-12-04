@@ -113,6 +113,7 @@ pub fn dispatch(cmd: &str, a: Value) -> Result<Value> {
                 &kinds,
             )?)?
         }
+        "lsp_extensions" => serde_json::to_value(lsp::extensions())?,
         "lsp_warm" => {
             lsp::warm(s(&a, "repo")?, s(&a, "path")?);
             Value::Null
@@ -275,6 +276,10 @@ async fn lsp_nav(
     .await
 }
 #[tauri::command]
+async fn lsp_extensions() -> Result<Value, String> {
+    call("lsp_extensions", json!({})).await
+}
+#[tauri::command]
 async fn lsp_warm(repo: Value, path: Value) -> Result<Value, String> {
     call("lsp_warm", json!({ "repo": repo, "path": path })).await
 }
@@ -402,6 +407,7 @@ pub fn run_gui(t: Target) {
             workspace_symbols,
             definitions_by_name,
             lsp_nav,
+            lsp_extensions,
             lsp_warm,
             threads,
             create_thread,

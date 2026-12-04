@@ -128,6 +128,7 @@ export const api = {
   lspNav: (repo: string, path: string, line: number, col: number, kind: string) =>
     invoke<Loc[]>("lsp_nav", { repo, path, line, col, kind }),
   lspWarm: (repo: string, path: string) => invoke<null>("lsp_warm", { repo, path }),
+  lspExtensions: () => invoke<string[]>("lsp_extensions"),
   threads: (repo: string) => invoke<Thread[]>("threads", { repo, filter: "all" }),
   createThread: (repo: string, file: string, side: string, line: number, anchor: string, body: string) =>
     invoke<Thread>("create_thread", { repo, file, side, line, anchor, body }),

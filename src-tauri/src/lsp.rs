@@ -97,6 +97,18 @@ fn ext_of(path: &Path) -> String {
         .to_ascii_lowercase()
 }
 
+/// Lower-case extensions that have a configured server (defaults + languages.json).
+pub fn extensions() -> Vec<String> {
+    let mut v: Vec<String> = config()
+        .into_iter()
+        .flat_map(|c| c.extensions)
+        .map(|e| e.trim_start_matches('.').to_ascii_lowercase())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
 pub fn server_for(path: &Path) -> Option<ServerCfg> {
     let ext = ext_of(path);
     config()
