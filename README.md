@@ -1,76 +1,181 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" width="112" alt="Differ logo" />
+
 # Differ
 
-**A fast, keyboard-first desktop diff reviewer for code your AI agent wrote.**
+### Review what your AI agent changed before you push it.
 
-Your coding agent just touched a dozen files. Before you commit or push, open the change in Differ. You get a real
-editor-grade diff, code navigation that works across the whole repo, and review comments the agent can read and
-answer. It's all local: no account, no server, no upload.
+A fast, keyboard-first desktop diff reviewer with real code navigation<br/>
+and review threads your coding agent can read and answer.
 
-Differ is a [Tauri 2](https://tauri.app) app (Rust backend, CodeMirror 6 frontend). One small binary is the desktop
-app, a CLI and an [MCP](https://modelcontextprotocol.io) server. It runs on Windows, macOS and Linux.
+[![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#-install)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](#-install)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](#-install)
+[![Tauri 2](https://img.shields.io/badge/Tauri_2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
+[![Rust](https://img.shields.io/badge/Rust-B7410E?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![MCP](https://img.shields.io/badge/MCP_server-built_in-8A2BE2?style=flat-square)](#-use-it-with-claude-code)
+[![License: PolyForm NC](https://img.shields.io/badge/license-PolyForm_Noncommercial-555?style=flat-square)](LICENSE)
 
-## Features
+[**Features**](#-features) · [**Install**](#-install) · [**Usage**](#-usage) · [**Claude Code**](#-use-it-with-claude-code) · [**Development**](#-development)
 
-### Reviewing
-- **Split or unified diffs** with "collapse unchanged" for modified and renamed files, and a single editor for added
-  and deleted ones. Syntax highlighting covers TypeScript/JavaScript, C#, Java, Kotlin, Python, Go, Rust and more.
-- **Any comparison.** The default is the working tree (including untracked files) against the merge-base with the
-  default branch. You can also pick any `--base`/`--head`, a single `--commit`, or `--uncommitted` changes only.
-  Renames are detected.
-- **Read tracking.** Mark a file read and jump to the next unread one. If the file changes again, its mark resets.
-- **Sticky scopes.** The enclosing class or function stays pinned at the top while you scroll, like VS Code's
-  sticky scroll.
-- **Changed or all files.** Use the virtualized file tree to switch between the diff and the whole repository.
+<br/>
 
-### Navigating
-- **Go to definition, implementation and usages** (F12, Ctrl/⌘-click, Shift+F12). Differ uses a language server when
-  one is installed (`typescript-language-server`, `csharp-ls`, or any you configure). Otherwise it falls back to
-  tree-sitter symbols and text search, so navigation still works without one.
-- **Go to file, symbol in file, symbol in repo** (Ctrl/⌘+P, Ctrl/⌘+Shift+O, Ctrl/⌘+T), plus back and forward history.
-- **Search** over the changed files or the whole repo, with regex, case and whole-word options. It's powered by
-  ripgrep's engine.
-- **Command palette** (Ctrl/⌘+Shift+P) and an optional **vim mode** with `gd`, `gr`, `]c`, `<Space>p` and friends.
-  Press `?` in the app to see every shortcut.
+<img src="docs/screenshots/split-threads.png" alt="Differ showing a side-by-side diff with a review thread answered by Claude" width="100%" />
 
-### Reviewing with an AI agent
-- **Inline review threads.** Click a line number (or press `c`) to leave a comment. Threads stay anchored to their
-  line and can be replied to, resolved and reopened.
-- **The agent answers in the same threads.** Through the MCP server (or the CLI), Claude Code or any other MCP client
-  can list the comments waiting for it, reply, resolve, and leave comments of its own. A toast in the app tells you
-  when it replies.
-- **One window.** `differ open` from a terminal or the agent's `differ_open` call retargets the window that's already
-  open instead of spawning another.
-- **Claude Code mod** (optional). It adds a `/differ` command, a band above the prompt showing how many comments are
-  waiting for Claude, and sends those threads along with your next prompt.
+<sub>Side-by-side diff of an agent's change. One review thread has Claude's answer, the other is waiting on Claude.</sub>
 
-Review state (threads, read marks) lives in SQLite inside the repo's own git directory
-(`<git common dir>/differ/differ.db`). It never touches your working tree and is shared across worktrees.
+</div>
 
-## Install
+---
 
-Differ is built from source. You need **Rust** (stable) and **Node.js 18+**, plus the platform pieces below. Each
-install script builds a release binary and puts it in `~/.local/bin`. If the `claude` CLI is on your PATH, the script
-also registers the MCP server with Claude Code.
+## Why Differ?
+
+Coding agents can change a dozen files in a minute. Reading that as `git diff` in a terminal, or in a pull request
+you haven't opened yet, is slow and easy to rush. Differ gives you a dedicated review window for the change on your
+disk right now:
+
+- 🧭 **Real navigation, not just a diff.** Jump to definitions and usages across the whole repo, not only the lines
+  that changed.
+- 💬 **A conversation with the agent, on the line in question.** Leave a comment. The agent reads it, fixes the code,
+  and replies in the same thread.
+- ⌨️ **Built for flow.** `n` next change, `m` mark read, `]` next unread file. Your hands stay on the keyboard.
+- 🔒 **Entirely local.** No account, no server, no upload. Review state lives in your repo's own `.git` folder.
+
+## ✨ Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🔍 Diffs you can actually read
+Split or unified view, "collapse unchanged" for long files, and syntax highlighting for TypeScript, JavaScript, C#,
+Java, Kotlin, Python, Go, Rust and more. Compare the working tree (untracked files included), any two refs, a single
+commit, or only uncommitted work. Renames are detected.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/screenshots/unified.png" alt="Unified diff view" />
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/screenshots/symbols.png" alt="Go to symbol in repo" />
+
+</td>
+<td width="50%" valign="top">
+
+### 🧭 Navigate like an IDE
+**Go to definition, implementation and usages** with F12 or Ctrl/⌘-click. Differ uses a real language server when
+one is installed (`typescript-language-server`, `csharp-ls`, or your own). Without one it falls back to tree-sitter
+symbols and text search, so navigation always works. It also has go to file, go to symbol in a file or the whole
+repo, and back/forward history.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### ⚡ Search everything, instantly
+Search the changed files or the whole repo, with regex, case-sensitive and whole-word options. It uses ripgrep's
+engine, so results come back in milliseconds.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/screenshots/search.png" alt="Search panel with highlighted hits" />
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/screenshots/go-to-file.png" alt="Go to file palette" />
+
+</td>
+<td width="50%" valign="top">
+
+### ⌨️ Keyboard first, vim optional
+A fuzzy file switcher, a command palette, and a one-key shortcut for every action. Turn on **vim mode** for `gd`,
+`gr`, `]c`, `<Space>p` and friends. Press `?` in the app to see every shortcut.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### ✅ Track your progress
+Mark files read and jump to the next unread one. Read files collapse into their own group. If the agent changes a
+file again, its read mark resets, so you never miss a late edit. The enclosing class or function stays pinned at the
+top as you scroll.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/screenshots/shortcuts.png" alt="Keyboard shortcuts overlay" />
+
+</td>
+</tr>
+</table>
+
+### 🤖 Made for reviewing with an AI agent
+
+```mermaid
+sequenceDiagram
+    participant You
+    participant Differ
+    participant Agent as Claude Code (MCP)
+    Agent->>Differ: differ_open: show my change
+    You->>Differ: comment on cart.ts:43 "Is tax after discount right?"
+    Agent->>Differ: differ_annotations: what's waiting for me?
+    Agent->>Agent: fixes the code
+    Agent->>Differ: differ_reply #1 "Yes, EU VAT applies to the price paid…"
+    Differ-->>You: 🔔 toast: Claude replied on cart.ts:43
+```
+
+- **Inline review threads.** Click a line number or press `c`. Threads stay anchored to their line and can be replied
+  to, resolved and reopened.
+- **Built-in MCP server.** Claude Code, or any MCP client, can open the viewer, list the comments waiting for it,
+  reply, resolve, and leave comments of its own.
+- **One window, always.** `differ open` from a terminal or the agent retargets the window that's already open
+  instead of spawning another.
+- **Claude Code mod** (optional). It adds a `/differ` command and a band above the prompt saying how many comments
+  are waiting for Claude, and it sends those threads along with your next prompt.
+
+## 📦 Install
+
+Differ builds from source in a few minutes. You need **[Rust](https://rustup.rs)** (stable) and
+**[Node.js](https://nodejs.org) 18+**, plus the platform pieces below.
 
 ```sh
 git clone https://github.com/HristoHentov/differ.git
 cd differ
 ```
 
-### Windows
+<details open>
+<summary><b>🪟 Windows</b></summary>
+<br/>
 
 Prerequisites:
-- [Rust](https://rustup.rs) with the MSVC toolchain.
-- Visual Studio Build Tools with the **Desktop development with C++** workload.
+- Rust with the **MSVC** toolchain (the rustup default).
+- [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop
+  development with C++** workload.
 - WebView2 Runtime. It comes with Windows 11 and current Windows 10.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-This installs `%USERPROFILE%\.local\bin\differ.exe`. Add that folder to your PATH to run `differ` from any terminal.
+This installs `%USERPROFILE%\.local\bin\differ.exe`. Add that folder to your `PATH` to run `differ` anywhere.
 
-### macOS
+</details>
+
+<details>
+<summary><b>🍎 macOS</b></summary>
+<br/>
 
 Prerequisites:
 - Xcode Command Line Tools (`xcode-select --install`).
@@ -82,7 +187,11 @@ scripts/install.sh
 
 This installs `~/Applications/Differ.app` and a `~/.local/bin/differ` symlink.
 
-### Linux
+</details>
+
+<details>
+<summary><b>🐧 Linux</b></summary>
+<br/>
 
 Prerequisites: Rust, Node.js and the WebKitGTK development packages. On Debian or Ubuntu:
 
@@ -93,79 +202,117 @@ scripts/install.sh
 
 This installs `~/.local/bin/differ`.
 
-Pass `-NoBuild` (Windows) or `--no-build` (macOS, Linux) to reinstall the last build without recompiling.
+</details>
 
-## Usage
+> [!TIP]
+> If the `claude` CLI is on your PATH, the install scripts also register Differ's MCP server with Claude Code. Pass
+> `-NoBuild` (Windows) or `--no-build` (macOS, Linux) to reinstall the last build without recompiling.
+
+## 🚀 Usage
 
 ```sh
-differ                          # open the current repo: working tree vs merge-base with the default branch
-differ open ~/src/app --uncommitted
-differ open . --commit HEAD~1   # review one commit
+differ                                 # this repo: working tree vs merge-base with the default branch
+differ open ~/src/app --uncommitted    # only what isn't committed yet
+differ open . --commit HEAD~1          # a single commit
 differ open . --base main --head feature
-differ files .                  # print the changed files: "S +adds -dels path"
+differ files .                         # print changed files: "S +adds -dels path"
 ```
 
-Inside the app: `n`/`p` next and previous change, `]`/`[` next and previous unread file, `m` mark read, `c` comment,
-`s` split or unified, `?` all shortcuts. On Windows and Linux, ⌘ is Ctrl and ⌥ is Alt.
+| Key | Action | Key | Action |
+|:---:|---|:---:|---|
+| `n` / `p` | next / previous change | `c` | comment on line |
+| `]` / `[` | next / previous unread file | `a` | next open thread |
+| `m` | mark read, go to next | `s` | split ⇔ unified |
+| `F12` | go to definition | `Shift+F12` | find usages |
+| `Ctrl+P` | go to file | `Ctrl+T` | go to symbol in repo |
+| `Ctrl+Shift+F` | search | `?` | all shortcuts |
 
-### Review threads from the CLI
+<sub>On macOS, use ⌘ instead of Ctrl and ⌥ instead of Alt.</sub>
+
+<details>
+<summary><b>Review threads from the command line</b></summary>
+<br/>
 
 ```sh
-differ annotations                 # threads waiting on the agent (--open, --all, --json)
+differ annotations                     # threads waiting on the agent (--open, --all, --json)
 differ annotate src/app.ts:42 "Is this null-safe?"
 differ reply 7 "Fixed in the latest change" --resolve
 differ resolve 7
 ```
 
-## Use with Claude Code
+</details>
+
+## 🤖 Use it with Claude Code
 
 Register the MCP server. The install scripts do this for you when `claude` is on your PATH.
 
 ```sh
 claude mcp add --scope user differ -- ~/.local/bin/differ mcp
-# Windows:
-claude mcp add --scope user differ -- "%USERPROFILE%\.local\bin\differ.exe" mcp
 ```
 
-This gives Claude the tools `differ_open`, `differ_annotations`, `differ_reply`, `differ_annotate` and
-`differ_resolve`. To have Claude open diffs in Differ instead of printing them, add this to `~/.claude/CLAUDE.md`:
+```powershell
+claude mcp add --scope user differ -- "%USERPROFILE%\.local\bin\differ.exe" mcp   # Windows
+```
+
+Claude gets five tools: `differ_open`, `differ_annotations`, `differ_reply`, `differ_annotate` and
+`differ_resolve`. To have it show diffs in Differ instead of printing them, add this to `~/.claude/CLAUDE.md`:
 
 > When the user asks for a diff, open it in Differ (`differ_open`) instead of printing it.
 
-The optional mod in [`claude-mod/`](claude-mod) adds `/differ` and the "comments waiting for Claude" band. Copy it into
-a Claude Code session's dev-mods folder, or start Claude Code with `--plugin-dir claude-mod`.
+The optional mod in [`claude-mod/`](claude-mod) adds `/differ` and the "comments waiting for Claude" band. Copy it
+into a Claude Code session's dev-mods folder, or start Claude Code with `--plugin-dir claude-mod`.
 
-## Language servers
+## 🧠 Language servers
 
-Differ looks for language servers on your PATH and in the usual npm, dotnet and scoop locations:
+Differ finds language servers on your `PATH` and in the usual npm, dotnet and scoop locations:
 
 ```sh
 npm install -g typescript-language-server typescript   # TypeScript / JavaScript
 dotnet tool install -g csharp-ls                        # C#
 ```
 
-To add or override servers, edit `~/.config/differ/languages.json`:
+To add your own, or override the defaults, edit `~/.config/differ/languages.json`:
 
 ```json
 { "servers": [{ "id": "typescript", "extensions": ["ts"], "command": ["typescript-language-server", "--stdio"],
   "rootMarkers": ["tsconfig.json"], "languageIds": { "ts": "typescript" } }] }
 ```
 
-## Development
+## 🛠 Development
 
 ```sh
 npm install
 differ serve <repo> &      # HTTP backend on 127.0.0.1:1421
-npx vite                   # UI in a normal browser at http://localhost:1420 (proxies /invoke)
+npx vite                   # the UI in a normal browser at http://localhost:1420
 npx tauri dev              # the desktop app with hot reload
 ```
 
-`scripts/fixture.sh` builds a small C# + TypeScript test repo with a feature branch. On Windows, run it with Git Bash.
-For UI automation, the app exposes `window.__differ = { viewer, cmd, openFile, nav, palette, tree, state }`.
+`scripts/fixture.sh` builds a small C# + TypeScript test repo (on Windows, run it with Git Bash). For UI automation
+and screenshots, the app exposes `window.__differ = { viewer, cmd, openFile, nav, palette, tree, state }`.
 
-## License
+<details>
+<summary><b>How it's built</b></summary>
+<br/>
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Differ is free to use, modify and share for any noncommercial purpose:
-personal projects, study, research, hobby work, and use by charities, schools and public institutions. **Commercial
-use requires a separate license.** To ask for one, open an issue. The software comes as is, with no warranty and no
-liability.
+| Layer | What |
+|---|---|
+| Desktop shell | [Tauri 2](https://tauri.app) (WebView2, WKWebView, WebKitGTK) |
+| Backend | Rust: [git2](https://crates.io/crates/git2) diffs, [tree-sitter](https://tree-sitter.github.io) symbols, ripgrep's `grep` crates, SQLite, a minimal LSP client |
+| Frontend | TypeScript + [CodeMirror 6](https://codemirror.net) (`@codemirror/merge`), no framework |
+| Integrations | CLI, an MCP server over stdio, and a Claude Code mod, all from the same `differ` binary |
+
+</details>
+
+## 📄 License
+
+Differ is released under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- ✅ **Free** for personal projects, study, research, hobby work, and use by charities, schools and public
+  institutions.
+- 💼 **Commercial use requires a separate license.** To ask for one, open an issue.
+- ⚠️ Provided as is, with no warranty and no liability.
+
+<div align="center">
+<br/>
+<sub>Built for people who still read the diff.</sub>
+</div>
