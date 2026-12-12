@@ -115,6 +115,9 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
 
 export const api = {
   launchTarget: () => invoke<Target>("launch_target"),
+  /** Switch this window to `target`; true if another window already showed it (and was brought forward). */
+  claimTarget: (target: Target) => invoke<boolean>("claim_target", { target }),
+  newWindow: () => invoke<null>("new_window"),
   review: (target: Target) => invoke<Review>("review", { target }),
   fileContents: (target: Target, path: string, oldPath: string | undefined, status: string) =>
     invoke<Contents>("file_contents", { target, path, oldPath, status }),
@@ -160,8 +163,8 @@ export async function pickFolder(): Promise<string | null> {
 
 export async function onOpenTarget(cb: (t: Target) => void): Promise<void> {
   if (!inTauri) return;
-  const { listen } = await import("@tauri-apps/api/event");
-  await listen<Target>("open-target", (e) => cb(e.payload));
+  const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+  await getCurrentWebviewWindow().listen<Target>("open-target", (e) => cb(e.payload));
 }
 
 export async function setWindowTitle(title: string): Promise<void> {

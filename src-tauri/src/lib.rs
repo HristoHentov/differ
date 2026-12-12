@@ -9,13 +9,13 @@ pub mod recent;
 pub mod search;
 pub mod serve;
 pub mod symbols;
+pub mod windows;
 
 use anyhow::{anyhow, Result};
 use git::Target;
 use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
-use tauri::{Emitter, Manager};
 
 // ---------- launch target ----------
 
@@ -57,6 +57,9 @@ fn target(a: &Value) -> Result<Target> {
 pub fn dispatch(cmd: &str, a: Value) -> Result<Value> {
     Ok(match cmd {
         "launch_target" => serde_json::to_value(launch_cell().lock().clone())?,
+        // `differ serve` has one page and no windows to share targets with.
+        "claim_target" => json!(false),
+        "new_window" => Value::Null,
         "review" => serde_json::to_value(git::review(&target(&a)?)?)?,
         "file_contents" => serde_json::to_value(git::contents(
             &target(&a)?,
@@ -185,8 +188,17 @@ fn obj(pairs: Vec<(&str, Option<Value>)>) -> Value {
 }
 
 #[tauri::command]
-async fn launch_target() -> Result<Value, String> {
-    call("launch_target", json!({})).await
+fn launch_target(window: tauri::WebviewWindow) -> Target {
+    windows::get(window.label())
+}
+/// This window is switching to `target`; true if another window already showed it (and was focused).
+#[tauri::command]
+async fn claim_target(app: tauri::AppHandle, window: tauri::WebviewWindow, target: Target) -> bool {
+    windows::claim(&app, window.label(), &target)
+}
+#[tauri::command]
+async fn new_window(app: tauri::AppHandle) {
+    windows::open(&app, Target::default());
 }
 #[tauri::command]
 async fn review(target: Value) -> Result<Value, String> {
@@ -392,24 +404,25 @@ async fn set_read(repo: Value, path: Value, hash: Option<Value>) -> Result<Value
 // ---------- GUI ----------
 
 pub fn run_gui(t: Target) {
-    set_launch_target(t);
+    windows::set("main", windows::normalize(&t));
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            // A second `differ open` lands here: retarget the existing window.
+            // A second `differ open` lands here: reuse the window showing that target, or open one.
             let args: Vec<String> = argv.into_iter().skip(1).collect();
-            if let Some(t) = cli::target_from_gui_args(&args, &cwd) {
-                set_launch_target(t.clone());
-                let _ = app.emit("open-target", t);
-            }
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            let t = cli::target_from_gui_args(&args, &cwd).unwrap_or_default();
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { windows::open(&app, t) });
         }))
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::Destroyed = e {
+                windows::forget(w.label());
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             launch_target,
+            claim_target,
+            new_window,
             review,
             file_contents,
             repo_files,

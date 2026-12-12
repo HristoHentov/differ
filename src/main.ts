@@ -754,8 +754,10 @@ function symbolInRepo() {
   });
 }
 
-function retarget(t: Target) {
-  state.target = { repo: repo(), base: t.base ?? null, head: t.head ?? null };
+async function retarget(t: Target) {
+  const next = { repo: repo(), base: t.base ?? null, head: t.head ?? null };
+  if (await api.claimTarget(next).catch(() => false)) return status("Already open in another window");
+  state.target = next;
   state.current = null;
   contentCache.clear();
   void loadReview();
@@ -869,6 +871,8 @@ const cmd = {
     applyLayout();
   },
   compare: comparePicker,
+  openRepo: () => void chooseRepo(),
+  newWindow: () => void api.newWindow().catch((e) => status(String(e))),
   refresh: () => void refresh(true),
   toggleVim: () => {
     state.settings.vim = !state.settings.vim;
@@ -900,6 +904,7 @@ const ACTIONS: [string, CmdName[], string, string][] = [
   ["Changed ⇔ all files", ["toggleTreeMode"], "t", "␣e"],
   ["Search changes · next/prev hit", ["search", "nextHit", "prevHit"], "⌘⇧F or / · F4/⇧F4", "␣/"],
   ["Files panel · focus tree · focus editor", ["filesPanel", "focusTree", "focusEditor"], "⌘⇧E · ⌘1 · ⌘2/Esc", "␣1"],
+  ["Open repository · new window", ["openRepo", "newWindow"], "⌘O · ⌘⇧N", "⌘O · ⌘⇧N"],
   ["Sidebar · compare · refresh · vim · commands · help", ["toggleSidebar", "compare", "refresh", "toggleVim", "commands", "help"], "⌘B · ⌘K · ⌘R · ⌘⇧V · ⌘⇧P · ?", "␣␣ · ␣?"],
 ];
 
@@ -932,6 +937,8 @@ const CMD_LABEL: Record<CmdName, string> = {
   focusEditor: "Focus editor",
   toggleSidebar: "Toggle sidebar",
   compare: "Compare…",
+  openRepo: "Open repository…",
+  newWindow: "New window",
   refresh: "Refresh",
   toggleVim: "Toggle vim mode",
   commands: "Commands",
@@ -1052,6 +1059,7 @@ window.addEventListener(
       if (key === "e") return run("filesPanel", e);
       if (key === "v") return run("toggleVim", e);
       if (key === "p") return run("commands", e);
+      if (key === "n") return run("newWindow", e);
       return;
     }
     if (key === "p") return run("goToFile", e);
@@ -1143,7 +1151,9 @@ async function loadReview() {
   }
   const r = state.review;
   state.target.repo = r.repoRoot;
-  void setWindowTitle(`${r.repoName} — Differ`);
+  // Windows on the same repo with different inputs need telling apart.
+  const range = state.target.base || state.target.head ? ` · ${r.baseLabel} … ${r.headLabel}` : "";
+  void setWindowTitle(`${r.repoName}${range} — Differ`);
   void api.rememberRepo(r.repoRoot).catch(() => {});
   try {
     state.marks = await api.readMarks(r.repoRoot);
@@ -1201,11 +1211,19 @@ setInterval(() => {
 }, 10_000);
 setInterval(() => void pollThreads(), 2_500);
 
+const sameTarget = (a: Target, b: Target) =>
+  a.repo.toLowerCase() === b.repo.toLowerCase() && (a.base ?? "") === (b.base ?? "") && (a.head ?? "") === (b.head ?? "");
+
+// `differ open` / differ_open for this window's target (refresh in place) or a new one.
 onOpenTarget((t) => {
+  if (!t.repo) return void showWelcome();
+  if (state.review && sameTarget(t, state.target)) return void refresh(true);
   state.target = t;
   state.current = null;
   contentCache.clear();
-  void loadReview();
+  void loadReview().then(() => {
+    if (!state.review) void showWelcome(state.error);
+  });
 }).catch(() => {});
 
 // UI automation hook.
@@ -1225,7 +1243,9 @@ onOpenTarget((t) => {
 
 /** Retarget the window to a repository (any folder inside one). */
 async function openRepo(path: string) {
-  state.target = { repo: path, base: null, head: null };
+  const next = { repo: path, base: null, head: null };
+  if (await api.claimTarget(next).catch(() => false)) return status("Already open in another window");
+  state.target = next;
   state.current = null;
   contentCache.clear();
   await loadReview();
@@ -1242,6 +1262,7 @@ async function chooseRepo() {
 
 async function showWelcome(error = "") {
   state.target = { repo: "", base: null, head: null };
+  void api.claimTarget(state.target).catch(() => {});
   state.review = null;
   state.current = null;
   state.threads = [];

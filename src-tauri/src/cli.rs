@@ -87,6 +87,28 @@ mod console {
 
     #[cfg(not(windows))]
     pub fn release_if_owned() {}
+
+    /// Child processes inherit every inheritable handle, including our stdin/stdout/stderr
+    /// pipes. A long-lived GUI holding the caller's stdout would keep `differ open | …` (and an
+    /// MCP client reading our stdout) waiting forever. The GUI gets its own null handles anyway.
+    #[cfg(windows)]
+    pub fn keep_std_handles_private() {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetStdHandle(which: u32) -> isize;
+            fn SetHandleInformation(h: isize, mask: u32, flags: u32) -> i32;
+        }
+        const HANDLE_FLAG_INHERIT: u32 = 1;
+        // STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+        for which in [-10i32 as u32, -11i32 as u32, -12i32 as u32] {
+            unsafe {
+                let h = GetStdHandle(which);
+                if h != 0 && h != -1 {
+                    SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+                }
+            }
+        }
+    }
 }
 
 #[derive(Default, Debug)]
@@ -244,6 +266,7 @@ pub fn open_window(t: &Target) -> Result<String> {
         const DETACHED_PROCESS: u32 = 0x0000_0008;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+        console::keep_std_handles_private();
     }
     cmd.spawn().context("launch Differ")?;
     Ok(describe(t))
